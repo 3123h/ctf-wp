@@ -1,0 +1,27 @@
+1、webshell
+
+Webshell 是一段被攻击者上传或写入到目标服务器上的恶意脚本代码（通常是 PHP、JSP、ASP 等），它赋予了攻击者通过网络远程控制该服务器的能力
+   
+    接收指令：通过 HTTP 请求（如 GET、POST 参数或 Cookie）接收攻击者发来的命令。
+
+    执行命令：调用服务器语言的内置函数（如 PHP 的 system()、eval()、assert()）去执行这些命令，并将结果返回给攻击者。
+例：
+<?php @eval($_POST['cmd']); ?>
+@：抑制错误输出，防止暴露。
+
+eval()：PHP 函数，把字符串作为 PHP 代码执行。
+
+$_POST['cmd']：接收 HTTP POST 请求中名为 cmd 的参数值。
+攻击者只需向这个文件发送 POST 请求 cmd=phpinfo();，服务器就会执行并返回结果。
+
+2、webroot
+Webroot 就是 Web 服务器（如 Nginx、Apache、IIS）配置中指定的，用来存放网站对外公开文件的“最顶层文件夹”。
+有的网站出于安全考虑，会将“上传目录”设置在 Webroot 之外
+导致上传webshell也无法访问和执行，因为web服务器拒绝访问webroot之外的文件，需要LFI和SSRF漏洞让网站服务器直接执行
+
+传统模式：Web服务器的文档根（如/var/www/html/）直接指向项目代码存放的物理目录。此时，“Webroot”就是项目根目录本身。
+
+现代框架模式：项目代码存放在一个目录（如/var/www/myapp/）中，但Web服务器的文档根被刻意配置指向其子目录，如/var/www/myapp/public/。此时，真正的“Webroot”是public/，而项目根目录下的其他文件（如.env、config/、app/）理论上不应被Web直接访问。
+
+3、网络框架
+网站框架就是一套预先写好的代码库和规范。它帮开发者处理了数据库连接、路由（URL分发）、会话管理等繁琐工作，让他们只需专注于业务逻辑。

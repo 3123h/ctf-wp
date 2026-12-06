@@ -1,0 +1,64 @@
+网络框架
+
+网站框架就是一套预先写好的代码库和规范。它帮开发者处理了数据库连接、路由（URL分发）、会话管理等繁琐工作，让他们只需专注于业务逻辑。
+
+探索类别
+1. 观察 HTTP 响应头
+
+Server 头：虽然通常是 Web 服务器（如 nginx/1.18.0、Apache/2.4.41），但有时也会暴露框架信息（如 Server: Werkzeug/2.0.1 Python/3.8.10，说明是 Flask 框架）。
+
+X-Powered-By 头：直接告诉你后端语言和版本。比如 X-Powered-By: PHP/7.4.3 或 X-Powered-By: Express（Node.js）。
+
+特定框架的专属头：例如 X-AspNet-Version、X-Generator: Drupal 8 等。
+2. 检查 Cookie 特征
+框架在管理会话（Session）时，生成的 Cookie 名称通常有固定的前缀：
+
+PHP 原生：PHPSESSID
+
+Java 原生：JSESSIONID
+
+Laravel：laravel_session
+
+CodeIgniter：ci_session
+
+Django：csrftoken 或 sessionid
+
+Spring：有时会有 JSESSIONID，结合响应头可以进一步确认。
+3. 分析 URL 结构与路由规则
+很多框架有自己默认的 URL 风格：
+
+ThinkPHP：常见的路由形如 /index.php/Home/Index/index 或 /index.php?s=/Home/Index/index。
+
+Spring MVC：接口常以 .do 或 .action 结尾，例如 /user/login.do。
+
+WordPress：URL 中常出现 ?p=123，或者静态化后的 /archives/123。
+
+Ruby on Rails：常见的 RESTful 风格，如 /users/1/edit。
+4. 寻找默认报错页面与特殊路径（主动探测）
+如果你故意访问一个不存在的页面（比如 http://target.com/aaaaa），或者输入非法的参数，看看它返回的 404 或 500 页面。
+
+Spring Boot：经典的白页（Whitelabel Error Page）。
+
+ThinkPHP：开启 Debug 模式后，会显示带有“ThinkPHP”Logo 的紫色或蓝色异常页面，甚至直接暴露绝对路径。
+
+Django：带有“Django”字样的黄色/红色调试页面。
+
+此外，访问特定的路径：
+
+/wp-admin/ 或 /wp-login.php（WordPress）
+
+/actuator（Spring Boot 的监控端点，若未授权极其危险）
+
+/index.php?s=/...（ThinkPHP）
+5. 查看前端源码与静态资源路径
+HTML 注释：很多开发者会在源码里留下 <!-- 使用某某框架开发 --> 或者版本号。
+
+静态文件路径：如果引入的 CSS/JS 路径是 /static/css/app.css 或 /assets/main.js，结合特定的目录结构可以推断。
+
+前端框架特征：如果页面有 <div id="app"></div> 且静态文件里有 chunk-vendors.js，大概率是 Vue；如果有 <app-root> 且报错时出现 ng- 前缀，大概率是 Angular。
+6. 使用自动化指纹识别工具
+Wappalyzer（浏览器插件）：最经典的插件。安装后，点击网页右上角图标，它会直接列出目标使用的后端语言、前端框架、Web 服务器、数据库、甚至分析统计工具（如 Google Analytics）。
+
+WhatWeb（Kali 自带）：命令行工具，功能强大。
+
+whatweb http://target.com

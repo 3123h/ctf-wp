@@ -1,0 +1,52 @@
+核心作用是将针对特定内网服务的攻击指令，自动转换为 gopher:// 协议的 Payload，从而绕过 SSRF 通常只能发起简单 GET 请求的限制，实现对内网服务的深度利用，甚至远程代码执行（RCE）。
+
+gopher:// 协议,允许攻击者自定义发送到目标 IP 和端口的原始 TCP 数据流。
+
+未授权访问或弱口令的前提上
+
+服务	默认端口	利用目标
+MySQL	3306	在未设密码时，可导出数据库，甚至向系统写入恶意文件。
+FastCGI	9000	攻击 PHP-FPM，在条件满足时可实现 RCE。
+Redis	6379	覆盖系统文件（如写入 Webshell 或 SSH 公钥），或获取反向 Shell。
+Memcached	11211	利用存储数据的反序列化漏洞（PHP/Python/Ruby）来触发 RCE。
+PostgreSQL	5432	在未设密码时，可导出数据库或写入恶意文件。
+Zabbix	10050	在 EnableRemoteCommands=1 时，可执行 Shell 命令。
+SMTP	25	以受害者身份向任意目标发送邮件。
+
+第 1 步：选攻击类型
+py -2.7 gopherus.py --exploit redis
+
+--exploit
+参数	打什么	前提
+redis	Redis 6379	  无密码 + 可写目录
+mysql	MySQL 3306	  有账号密码
+fastcgi	PHP-FPM 9000	目标跑 PHP
+smtp	邮件服务 25	   可达
+zabbix	Zabbix	       可达
+
+hint
+扫描端口
+确认协议支持
+webroot
+语言/框架	默认 Webroot 目录（相对于项目根）	说明与安全要点
+PHP - ThinkPHP	public/	入口文件（如index.php）位于此。必须将Web服务器的文档根指向public/，否则框架的.env、application/等敏感目录会暴露在Web可访问范围内。
+
+PHP - Laravel	public/	与ThinkPHP同理，public/是唯一对外公开的目录。若服务器根目录配置错误指向了Laravel项目根目录，.env文件（含数据库密码等）将可被直接下载，是常见的高危配置错误。
+
+Java - Spring Boot (内嵌服务器/Jar)	classpath:/static/, classpath:/public/, classpath:/resources/, classpath:/META-INF/resources/	Spring Boot将classpath下的这些目录视为静态资源根。打包为Jar时，这些目录通常映射自src/main/resources/下的同名文件夹。
+
+Java - Spring MVC (传统WAR)	src/main/webapp/	这是传统Maven WAR项目的标准Web应用根目录，对应服务器上的文档根。注意，当应用以Jar形式打包时，此目录不会被使用。
+
+Python - Django	由 STATICFILES_DIRS 定义，常见如 static/	Django没有固定的“Webroot”。静态文件目录是可配置的列表，通常包含项目根下的static/以及各app内的static/目录。生产环境需由Web服务器（如Nginx）直接服务此目录。
+
+Python - Flask	static/	约定位于应用包或项目根目录下的static/文件夹。可通过Flask(__name__, static_folder=...)参数自定义。
+
+Node.js - Express	由 express.static('目录名') 指定，常见如 public/	       Express没有默认的Webroot。必须在代码中通过中间件显式指定。若配置为express.static('.')或express.static(__dirname)，则会将整个项目根目录（包括server.js、package.json）暴露为静态资源，属于严重配置错误。
+
+.NET - ASP.NET Core	      wwwroot/	     这是ASP.NET Core的默认且约定俗成的Web根目录。只有wwwroot文件夹内的文件才能通过静态文件中间件被直接访问，项目中的其他代码文件（如.cs）不会被暴露。
+
+Ruby - Ruby on Rails	public/	     与PHP的Laravel/ThinkPHP类似，Rails的Web服务器文档根应指向public/目录。只有此目录下的文件可以被直接访问，而app/、config/等敏感目录则受到保护
+
+传统模式：Web服务器的文档根（如/var/www/html/）直接指向项目代码存放的物理目录。此时，“Webroot”就是项目根目录本身。
+
+现代框架模式：项目代码存放在一个目录（如/var/www/myapp/）中，但Web服务器的文档根被刻意配置指向其子目录，如/var/www/myapp/public/。此时，真正的“Webroot”是public/，而项目根目录下的其他文件（如.env、config/、app/）理论上不应被Web直接访问。
