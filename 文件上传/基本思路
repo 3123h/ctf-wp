@@ -1,0 +1,18 @@
+https://www.cnblogs.com/kgty/p/18358592
+一、不管后端
+bp修改后缀
+二、利用user.ini文件执行php指令
+（1、PHP 运行模式必须是 CGI 或 FastCGI (PHP-FPM) 模式，传统的 Apache Module 模式不支持
+2、目录内有 PHP 文件：.user.ini 所在目录下必须存在一个可被访问的 .php 文件（如 index.php），否则配置没有"触发"的载体
+3、目录可写：上传目录具有写入权限
+4、配置允许：php.ini 中的 user_ini.filename 设置未被留空（默认是 .user.ini））
+上传一个恶意的 .user.ini 文件，并通过 auto_prepend_file 或 auto_append_file 指令，让服务器在解析同目录下任意合法 .php 文件时，自动包含并执行攻击者上传的恶意文件
+可以将 auto_prepend_file 指向自己上传的一个恶意文件，从而让服务器"主动"执行这个文件里的代码
+
+后端过滤
+1、过滤‘php’
+使用段标签<?=
+2、过滤[]
+使用{}替换
+3、配合access.log文件包含
+三、图片二次渲染
