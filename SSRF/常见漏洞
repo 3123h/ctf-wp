@@ -93,3 +93,15 @@ HTTP 请求头注入：CRLF（\r\n）是 HTTP 协议中分隔请求头和请求�
 RFC 合规性差异：RFC 3986 规定 URL 中 userinfo@host 的最后一个 @ 是分隔符。如果验证器使用非标准解析（如取第一个 @ 或取中间的 @），而 HTTP 库取最后一个 @，两个解析结果就会不同——验证器看到 A 域名，实际请求发到 B 域名。
 （7）TOCTOU DNS Rebinding
 SSRF 防御中的 TOCTOU 竞态：应用先解析域名检查 IP 是否安全，然后用该域名发起实际请求——两次 DNS 查询之间存在时间窗口。攻击者控制一个 TTL=0 的域名，在两次查询之间切换 DNS 响应，使第一次返回安全 IP（通过检查），第二次返回内网 IP（攻击成功）。
+
+场景	有没有 pinning（缓存DNS结果）
+浏览器	有（host cache）
+Python requests	没有（每次 getaddrinfo）
+Java HttpURLConnection	取决于 JVM 的 networkaddress.cache.ttl
+Go http.Client	没有（默认每次解析）
+
+TTL（Time To Live，生存时间）
+用于防止数据包因路由环路而无限循环；每经过一个路由器，TTL 通常减 1，减至 0 后数据包被丢弃
+https://xz.aliyun.com/news/7091
+（8）nip.io（只检测字符串层）
+绕过"只允许域名"的白名单有些实现是"必须是域名，不能是 IP"
