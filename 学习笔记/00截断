@@ -6,7 +6,33 @@ chr()是一个函数，这个还是将返回参数对应的字符，于是chr(0)
 
 ASP程序，PHP版本<5.3.4，JSP中会出现
 
+输入位置	                                               怎么拿到真 NUL
+URL 参数 / 表单值（application/x-www-form-urlencoded）	   写 %00，PHP 解析时会解码成 NUL
+multipart 的 filename=	                                  浏览器不会发，通常要在 Burp Hex 里插 00 字节
+JSON	                                                  看解析器是否允许 \u0000
+
+编码发生在不同的层：表单 %00 会被 urldecode 解成真 NUL；multipart 的 filename 很多实现不做 URL 解码，%00 只会是四个普通字符。
 具体操作；
 在后缀中插入空字符例如；1.php.0x00.jpg解析后变成1.php，如何插入空字符呢，使用bp抓包后在文件名插入一个空格，然后在HEX中找到16进制编码改成00
 
+保存时用的是原文件名（UPLOAD_PATH.'/'.$file_name），不是随机重命名(date+rand 拼文件名，截断就白搭)
 在文件名中插入空字符进行00截断，只适合前端绕过，后端绕过无效。
+
+位置	            Content-Type	                     格式特点	                                  %00 会不会被解开
+URL query	        —	                                 整行是一段 URL，必须用百分号编码表示特殊字节	✅ 会
+请求体	            application/x-www-form-urlencoded	  文本格式，key=value，特殊字符必须百分号编码	✅ 会
+请求体	           multipart/form-data	                  二进制容器，每部分可以原样装字节	            ❌ 不会
+
+URL query：只能靠百分号编码表达特殊字节
+%00 表示字节 0x00
+%20 表示空格
+%27 表示单引号
+PHP 收到请求后，先把 query string 按这个约定解码，再放进 $_GET。
+
+multipart 的设计目标就是能无损传任意二进制（图片、压缩包、NUL 字节都可以），所以规范规定各字段的 body 就是“原始字节”，框架不会对字段值做 URL 解码。
+
+PHP 的 multipart 解析器（rfc1867）只做：
+1、按 boundary 切段
+2、解析每段的 Content-Disposition / Content-Type
+3、把值原样填进 $_POST / $_FILES
+4、没有“把 %00 变成 0x00”这一步。

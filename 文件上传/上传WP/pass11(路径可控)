@@ -1,0 +1,72 @@
+漏洞点： $img_path = $_GET['save_path']."/".rand(10, 99).date("YmdHis").".".$file_ext;
+
+上传文件名白名单只允许（jpg/png/gif）
+
+保存目录 save_path 来自 GET 参数（表单默认 ?save_path=../upload/）
+
+保存路径后面被硬拼了 /<随机数><时间戳>.<jpg>
+
+方法：在 save_path 里塞一个 NUL，把服务器拼在后面的 /<随机>.<jpg> 整段"切掉"。
+%00 写在 URL 的 query 里（save_path 参数）
+
+第 1 步：PHP 解析请求，把 %00 解码成真 NUL
+PHP 的 query 解析器（parse_str）会做一次 URL 解码：
+
+%00  →  字节 0x00
+关键：%00 解码后的 NUL 留在了 PHP 字符串里。PHP 字符串是二进制安全的，可以包含 0 字节。
+
+第 2 步：扩展名白名单检查——通过
+只检测filename=的后缀，没有检测save_path里的变量
+
+第 3 步：拼接保存路径
+
+$img_path = $_GET['save_path']."/".rand(10, 99).date("YmdHis").".".$file_ext;
+拼出来（\0 表示 NUL 字节）：
+"../upload/shell.php\0" + "/" + "42" + "20261217204500" + "." + "jpg"
+=  "../upload/shell.php\0/4220261217204500.jpg"
+在 PHP 字符串层面，它是完整的一长串，NUL 在后面还有一堆字符。strlen() 会数到最后，substr() 也能正常处理——PHP 不看 NUL 做终止符。
+
+PHP 字符串可以保存任意字节，NUL（0x00）只是其中一个普通字节，不是字符串的结束标志。
+C 里表示字符串靠的是“结尾放一个 0 字节”，所以很多函数是从开头数到第一个 0 为止：
+
+第 4 步：move_uploaded_file() → C 层 → 截断
+move_uploaded_file 最终要调用操作系统的 open/rename，把 PHP 字符串（char* 加长度）传给底层 C 函数。在 PHP 5.2.17 里，文件路径传给底层时按 C 字符串处理，遇到 \0 就结束。
+后面的 /4220261217204500.jpg 被静默丢弃，没有报错。
+
+第 5 步：文件落地
+../upload 是相对路径，基准是当前脚本所在目录 /Pass-11/，所以：
+/Pass-11/../upload/shell.php  →  /upload/shell.php
+
+第 6 步：访问，触发执行
+浏览器或 Burp 访问：
+GET /upload/shell.php?c=whoami
+
+四、整个链路图
+
+POST ?save_path=../upload/shell.php%00
+        │
+        ▼ PHP 解析 query
+   %00 → NUL 字节进入 $_GET['save_path']
+        │
+        ▼ 扩展名白名单（只看 filename="shell.jpg"）
+   .jpg 合法  →  放行
+        │
+        ▼ 拼接
+   "../upload/shell.php\0/422026...jpg"
+        │
+        ▼ move_uploaded_file → C 字符串
+   在 \0 处截断 → "../upload/shell.php"
+        │
+        ▼ 磁盘
+   WWW\upload\shell.php
+        │
+        ▼ GET /upload/shell.php?c=whoami
+   Apache 按 .php 交给 PHP → system() 执行
+
+条件
+PHP 版本 < 5.3.4，NUL 截断才存在
+路径中有一段用户可控（save_path / 目录参数），且后面还拼了服务器生成的部分
+扩展名检查看的是别的东西（如上传文件名），不看最终路径
+用户可控部分之后还有内容（随机名+后缀）能被截断掉
+截断后的路径是可写目录，且落在 web 可访问、能被执行的路径下
+没有任何过滤拦 NUL（strpos($path, "\0") !== false 就拒绝）

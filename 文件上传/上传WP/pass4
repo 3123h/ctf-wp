@@ -1,0 +1,4 @@
+.htaccess文件解析漏洞
+上传名字为.htaccess的照片，内容为AddType application/x-httpd-php .jpg
+那么这个文件会变成apache的配置文件，内容是将jpg后缀的都当成执行php文件
+然后在上传.jpg文件就行了

@@ -1,0 +1,19 @@
+真图片 + 追加 PHP
+
+function isImage($filename){
+    $types = '.jpeg|.png|.gif';
+    if(file_exists($filename)){
+        $info = getimagesize($filename);
+        $ext = image_type_to_extension($info[2]);
+        if(stripos($types,$ext)>=0){
+            return $ext;
+        }else{
+            return false;
+        }
+    }else{
+        return false;
+    }
+}
+getimagesize() 不只看开头两个字节，它要能读出图片的宽高和类型，所以 Pass-13 那种 89 50 + PHP 的假图过不了。
+
+使用bp操作可以直接传个真实图片，在内容最后写入木马，再用文件包含即可

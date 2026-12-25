@@ -24,3 +24,47 @@ https://www.cnblogs.com/yokan/p/12444476.html
 <?php fputs(fopen('shell.php','w'),'<?php @eval($_POST[x]?)>')?>
 
 将文件保存成test.jpg格式，上传到服务器，假设上传路径为/upload，上传成功后，直接访问/upload/test.jpg/x.php，此时神奇的畸形解析开始发挥作用啦。test.jpg将会被服务器当成php文件执行，所以图片里面的代码就会被执行。我们会神奇的发现在 /upload 目录下创建了一个一句话木马文件 shell.php 。
+
+Ngnix解析漏洞
+畸形解析漏洞(test.jpg/*.php)
+漏洞原因：
+
+ 
+
+php的配置文件 php.ini 文件中开启了 cgi.fix_pathinfo
+
+/etc/php5/fpm/pool.d/www.conf中不正确的配置security.limit_extensions，导致允许将其他格式文件作为php解析执行
+
+在nginx<0.8.03环境中，我们新建一个文件，内容为：<?php phpinfo() ?> ，然后将其名字修改为:  test.jpg
+在浏览器中访问 http://192.168.10.139/test.jpg  显示图片解析错误。在浏览器中访问 http://192.168.10.139/test.jpg/test.php ，显示：Access denied.  。这就奇怪了，test.jpg是文件不是目录，test.php更是根本就不存在的文件，访问/test.jpg/test.php没有报404，而是显示  Access denied.  。
+
+原因在于，Nginx拿到文件路径（更专业的说法是URI）/test.jpg/test.php 后，一看后缀是.php，便认为该文件是php文件，于是转交给php去处理。php一看 /test.jpg/test.php 不存在，便删去最后的/test.php，又看/test.jpg存在，便把/test.jpg当成要执行的文件了，又因为后缀为.jpg，php认为这不是php文件，于是返回  Access denied. 。
+
+但是高版本PHP限制可执行文件后缀导致不能利用
+
+Apache解析漏洞
+
+文件名解析漏洞
+
+apache是从右到左开始判断解析，如果为不可识别解析，就再往左判断。比如 xie.php.owf.rar     .owf和.rar 这两种后缀是apache不可识别的解析，apache就会把xie.php.owf.rar解析成 xie.php 。如何判断是不是合法的后缀就是这个漏洞的利用关键，测试时可以尝试上传一个 xie.php.rara.jpg.png..(把你知道的后缀都写上去)去测试是否是合法后缀。任意不识别的后缀，逐级向上识别。
+
+不仅php，就连phtml、pht、php3、php4和php5都是Apache和php认可的php程序的文件后缀。
+
+.htaccess文件
+
+.htaccess文件是Apache服务器中的一个配置文件，它负责相关目录下的网页配置。通过 .htaccess文件，可以实现：网页301重定向、自定义404错误页面、改变文件扩展名、允许/阻止特定的用户或者目录的访问、禁止目录列表、配置默认文档等功能IIS平台上不存在该文件，该文件默认开启，启用和关闭在 httpd.conf 文件中配置。
+
+ .htaccess 文件生效前提条件为：
+
+mod_rewrite 模块开启
+AllowOverride All
+
+#1：这个.htaccess的意思就是把所有名字里面含有shell的文件当成php脚本来执行
+
+<FilesMatch   "shell"> 
+SetHandler  application/x-httpd-php 
+</FilesMatch>
+
+#2：这里代码的意思可以让 .jpg后缀名文件格式的文件名以php格式解析
+
+AddType application/x-httpd-php .jpg

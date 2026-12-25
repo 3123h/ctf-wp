@@ -1,0 +1,47 @@
+路径可控
+$img_path = $_POST['save_path']."/".rand(10, 99).date("YmdHis").".".$file_ext;
+
+Pass-12 的 save_path 在 multipart/form-data 的 POST 字段里。这种字段的值不会被 URL 解码
+%00 不是 NUL，文件系统不会在这里截断，move_uploaded_file 找不到 shell.php%00 这个目录（或者直接失败
+
+正确做法：在 Burp 里插一个真空字节
+
+在 Pass-12 页面正常选择 shell.jpg 上传，Burp 里拦截
+在请求体里找到：
+Content-Disposition: form-data; name="save_path"
+../upload/
+把值改成：
+../upload/shell.php
+
+在 shell.php 后面插入一个真正的 0x00 字节：
+
+切到 Burp 的 Hex 视图（Repeater / Proxy 里都有）
+找到 shell.php 对应的 ASCII，在 p（70）后插入一个 00
+或者在 Raw 里用支持 NUL 的编辑器/脚本发送
+
+文件名 shell.jpg 不用动，转发
+
+"../upload/shell.php" + "\0" + "/" + "42" + "20261219..." + "." + "jpg"
+
+save_path 来自 $_POST，PHP 把它当普通字符串（二进制安全，NUL 留在里面）
+$_FILES['upload_file']['name'] 是 shell.jpg → 扩展名白名单通过
+move_uploaded_file 把路径交给 C 层 → 在 \0 截断 → 实际写入 ../upload/shell.php
+
+位置	            Content-Type	                     格式特点	                                  %00 会不会被解开
+URL query	        —	                                 整行是一段 URL，必须用百分号编码表示特殊字节	会
+请求体	            application/x-www-form-urlencoded	  文本格式，key=value，特殊字符必须百分号编码	会
+请求体	           multipart/form-data	                  二进制容器，每部分可以原样装字节	            不会
+
+URL query：只能靠百分号编码表达特殊字节
+%00 表示字节 0x00
+%20 表示空格
+%27 表示单引号
+PHP 收到请求后，先把 query string 按这个约定解码，再放进 $_GET。
+
+multipart 的设计目标就是能无损传任意二进制（图片、压缩包、NUL 字节都可以），所以规范规定各字段的 body 就是“原始字节”，框架不会对字段值做 URL 解码。
+
+PHP 的 multipart 解析器（rfc1867）只做：
+1、按 boundary 切段
+2、解析每段的 Content-Disposition / Content-Type
+3、把值原样填进 $_POST / $_FILES
+4、没有“把 %00 变成 0x00”这一步。

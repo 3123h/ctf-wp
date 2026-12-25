@@ -1,0 +1,25 @@
+MIME（Multipurpose Internet Mail Extensions）是一种标准，用于描述数据包或文件的内容类型和格式，以便接收方正确处理数据。
+MIME的定义与作用
+MIME类型最初用于电子邮件，但在网络通信中也广泛应用，用于标识数据包中内容的性质和格式，包括文本、图像、音频、视频以及其他应用程序专用的数据 
+
+。在HTTP协议中，服务器通过在响应头中设置Content-Type字段来告知浏览器或客户端如何解析和显示数据 ，如果MIME类型设置不正确，浏览器可能无法正确显示内容，下载的文件也可能被错误处理 
+
+MIME类型的结构
+MIME类型由两部分组成：类型（type）/子类型（subtype），中间用斜杠/分隔，不允许有空格。例如：
+
+text/plain：表示普通文本文件
+image/jpeg：表示JPEG图片
+application/json：表示JSON数据
+类型表示数据的总体类别，如text、image、audio、video、application等；子类型则表示具体的数据格式 
+
+。MIME类型对大小写不敏感，但通常使用小写书写。
+常见MIME类型示例
+文本类：text/plain（纯文本）、text/html（HTML文档）、application/rtf（RTF文档） 
+
+图片类：image/gif、image/jpeg、image/png 
+
+音频类：audio/basic、audio/midi、audio/mp3 
+
+视频类：video/mpeg、video/x-msvideo 
+
+应用类：application/json、application/xml、application/octet-stream（默认二进制流） 

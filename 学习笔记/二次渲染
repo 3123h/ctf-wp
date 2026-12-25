@@ -1,0 +1,56 @@
+GD（GIF Draw）
+是一个用 C 写的开源图像处理库。它做的是位图（像素）级别的操作：创建画布、读取/保存 jpg、png、gif、缩放、旋转、画线画字等。
+
+在 PHP 里它被封装成 gd 扩展，所以 PHP 代码里能看到这些函数：
+
+函数	作用
+imagecreatefromjpeg/png/gif()	解码图片到内存
+imagejpeg/png/gif()	把内存中的图像编码成文件
+imagecopyresampled()	缩放等
+gd_info()	查看 GD 版本和支持的格式
+PHP 里常用的另一套是 ImageMagick / Imagick（调用 ImageMagick C 库，支持格式更多、带滤镜，功能比 GD 强）；还有 libvips、Python 的 Pillow、Node 的 sharp 等。
+
+实战中怎么知道用了什么渲染
+1. 白盒（能看源码/配置）：直接找关键字
+bash
+
+
+# PHP GD
+grep -rnE "imagecreatefrom|imagejpeg|imagepng|imagegif|imagecopyresampled" .
+# PHP Imagick
+grep -rnE "new Imagick|Imagick::|readImage|thumbnailImage" .
+# 命令行 ImageMagick
+grep -rnE "exec\(.*(convert|magick)|system\(.*convert" .
+# Node / Python
+grep -rnE "sharp|jimp|PIL|Image\.open|resize" .
+
+2. 看报错信息（最直接）
+不同的库报错文字不一样：
+
+库	典型报错
+GD	Warning: imagecreatefromjpeg(): ... not a valid JPEG file
+Imagick	Uncaught ImagickException: no decode delegate for this image format
+Pillow	PIL.UnidentifiedImageError: cannot identify image file
+sharp	Input buffer contains unsupported image format
+
+3. 输出文件指纹（黑盒也能做）
+上传一张图，下载“渲染后”的结果，用十六进制/工具检查：
+
+特征	                           GD	                               ImageMagick / libvips
+EXIF / ICC / PNG tEXt 元数据	   全丢（GD 只保留像素）	             常保留（除非程序主动 strip）
+动图 GIF/APNG 帧	               通常只剩一帧	                         常保留多帧
+SVG 转位图	                       不支持（GD 不能解析 SVG）	         支持（依赖 librsvg / rsvg）
+输出 PNG 块	                       IHDR / PLTE / IDAT / IEND，很干净	常带 tEXt、gAMA、cHRM、bKGD 等
+输出 JPEG	                       标准 JFIF APP0，质量通常默认 75	     默认质量约 92，常带 EXIF 或色彩信息
+调色板 PNG/GIF	                   按调色板索引写回	                     可能转成 truecolor 或重新量化
+
+4. 行为探测流程（黑盒）
+判断有没有二次渲染：上传“图片+末尾追加 PHP”的图片马，下载上传后的文件，看追加的代码还在不在。
+还在 → 没渲染，或者只做了原样保存
+没了 → 确实被重编码了
+判断库：
+传一张带 PNG tEXt 注释块 / EXIF 的图，看输出还剩不剩
+传一张动图，看帧是否保留
+传一个 SVG，看能不能被处理成位图（GD 不行）
+传一个故意损坏的图（文件头正常、数据坏），看报错文字
+看输出格式/扩展名：有些程序统一转成 .jpg/.png（GD 重编码常见）；有些保留原格式扩展名但内容已换。

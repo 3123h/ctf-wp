@@ -1,0 +1,5 @@
+检测函数 exif_imagetype() 只看开头几个字节的签名
+
+ GIF：GIF89a     47 49 46 38 39 61;GIF87a       47 49 46 38 37 61
+ png：89 50 4E 47 0D 0A 1A 0A 
+ JPG：FF D8 FF E0 00 10 4A 46 49 46

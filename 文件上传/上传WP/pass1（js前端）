@@ -1,0 +1,19 @@
+// 1. 服务端白名单（不是前端）
+$allow = ['jpg', 'jpeg', 'png', 'gif'];
+$ext = strtolower(pathinfo($_FILES['upload_file']['name'], PATHINFO_EXTENSION));
+if (!in_array($ext, $allow, true)) { die('不允许'); }
+
+// 2. 重命名
+$new = bin2hex(random_bytes(16)) . '.' . $ext;
+
+// 3. 上传目录禁止执行 PHP
+// Apache: php_flag engine off  (或 location 限制)
+
+浏览器上传 shell.jpg（能过 JS）
+Burp 拦下 POST
+找到：
+代码块
+
+
+Content-Disposition: form-data; name="upload_file"; filename="shell.jpg"
+把 shell.jpg 改成 shell.php，放行

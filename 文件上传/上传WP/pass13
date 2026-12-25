@@ -1,0 +1,41 @@
+图片马+文件包含
+
+function getReailFileType($filename){
+    $file = fopen($filename, "rb");
+    $bin = fread($file, 2);              // 只读前 2 个字节
+    $strInfo = @unpack("C2chars", $bin);
+    $typeCode = intval($strInfo['chars1'].$strInfo['chars2']);
+    switch($typeCode){
+        case 255216: $fileType = 'jpg'; break;   // FF D8
+        case 13780:  $fileType = 'png'; break;   // 89 50
+        case 7173:   $fileType = 'gif'; break;   // 47 49
+        default:     $fileType = 'unknown';
+    }
+    return $fileType;
+}
+读文件前 2 个字节，把两个字节的十进制值拼起来：
+
+文件头字节	十进制拼接	判定
+FF D8	255+216 = 255216	jpg
+89 50	137+80 = 13780	png
+47 49	71+73 = 7173	gif
+
+保存时扩展名由判定结果强制写死：
+$img_path = UPLOAD_PATH."/".rand(10, 99).date("YmdHis").".".$file_type;
+
+这一关要的是图片马：文件开头是合法图片头（骗过 2 字节检测），文件里藏着 PHP 代码。因为扩展名被强制成了 .jpg/.png/.gif，直接访问它不会执行（Apache 只把 .php 交给 PHP），所以题目明确给了文件包含漏洞页面：
+
+// WWW\include.php
+$file = $_GET['file'];
+if(isset($file)){
+    include $file;
+}
+include 不看扩展名，只要文件里有 <?php ... ?> 就会执行。
+
+四、操作步骤
+1、分别上传 shell.jpg、shell.png、shell.gif（修改bp中HEX值，将代码处的木马代码前面添加各个图片头部后上传）
+2、页面会显示 <img src="../upload/20261220......jpg">，记下里面的随机文件名
+3、访问文件包含页面：
+http://127.0.0.1/include.php?file=upload/20261220......gif&c=whoami
+（路径用页面里返回的 ../upload/xxx 去掉 ..，写成 upload/xxx）
+4、页面先输出 GIF89a，然后就是命令执行结果
